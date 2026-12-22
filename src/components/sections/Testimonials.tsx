@@ -1,56 +1,63 @@
 "use client";
 
-import { motion } from "framer-motion";
-import { Quote } from "lucide-react";
+import Reveal from "@/components/Reveal";
 
 const testimonials = [
   {
-    name: "Pravin & sneha",
+    name: "Pravin & Sneha",
     role: "Chennai",
-    quote: "Weddring Photography didn't just take pictures; they captured the very soul of our wedding. Looking at our album brings back every tear, every laugh. Truly an investment in memories.",
+    quote:
+      "Weddring Photography didn't just take pictures; they captured the very soul of our wedding. Looking at our album brings back every tear, every laugh. Truly an investment in memories.",
   },
   {
     name: "Poovarasu & Harshini",
     role: "Destination Wedding, Goa",
-    quote: "The team was invisible yet everywhere. The cinematic film they delivered is nothing short of a movie. We cannot recommend them enough for anyone who wants elegant, timeless memories.",
+    quote:
+      "The team was invisible yet everywhere. The cinematic film they delivered is nothing short of a movie. We cannot recommend them enough for anyone who wants elegant, timeless memories.",
   },
   {
     name: "Rajkumar & Bargavi",
     role: "Bangalore",
-    quote: "From our pre-wedding shoot to the final reception, they made us feel so comfortable. The candid shots are our absolute favorites. True artists at work!",
-  }
+    quote:
+      "From our pre-wedding shoot to the final reception, they made us feel so comfortable. The candid shots are our absolute favorites. True artists at work!",
+  },
 ];
 
 export default function Testimonials() {
   return (
-    <section className="py-24 bg-white">
-      <div className="container mx-auto px-6 md:px-12">
-        <div className="text-center mb-16">
-          <span className="text-[#d4af37] tracking-[0.2em] text-sm uppercase font-semibold">Kind Words</span>
-          <h2 className="font-playfair text-4xl md:text-5xl text-gray-900 mt-3 font-semibold">Love Stories</h2>
+    <section className="py-20 sm:py-24 lg:py-32 bg-soft-gradient-glow text-[#1a1a1a] border-t border-[#e9e4df]">
+      <div className="mx-auto max-w-[1360px] px-5 sm:px-8 lg:px-14">
+        <div className="text-center max-w-2xl mx-auto mb-14 lg:mb-20">
+          <Reveal>
+            <span className="eyebrow text-[#d0021b] block mb-3">
+              Kind Words
+            </span>
+            <h2
+              className="font-serif font-light text-[#1a1a1a] leading-[1.1]"
+              style={{ fontSize: "var(--text-h2)" }}
+            >
+              Love <span className="italic text-[#d0021b]">Stories</span>
+            </h2>
+          </Reveal>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {testimonials.map((testimonial, index) => (
-            <motion.div
-              key={index}
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: index * 0.15 }}
-              className="bg-[#faf8f5] p-10 border border-gray-100 rounded-sm relative shadow-sm hover:shadow-md transition-shadow"
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-10 lg:gap-12">
+          {testimonials.map((t, index) => (
+            <Reveal
+              key={t.name}
+              delay={index * 0.1}
+              className="flex flex-col justify-between pt-8 border-t border-[#e9e4df] hover:border-[#d0021b] transition-colors duration-500"
             >
-              <Quote className="absolute top-8 right-8 text-gray-200" size={54} />
-              <div className="relative z-10">
-                <p className="text-gray-700 italic leading-relaxed mb-8 text-base">
-                  "{testimonial.quote}"
+              <blockquote className="font-serif italic text-lg sm:text-[19px] text-[#1a1a1a]/90 leading-[1.72] mb-8">
+                &ldquo;{t.quote}&rdquo;
+              </blockquote>
+              <div>
+                <p className="font-serif text-xl text-[#1a1a1a]">{t.name}</p>
+                <p className="mt-1 text-[10px] uppercase tracking-[0.26em] text-[#d0021b]">
+                  {t.role}
                 </p>
-                <div>
-                  <h4 className="font-playfair text-xl text-gray-900 font-semibold">{testimonial.name}</h4>
-                  <span className="text-[#d4af37] text-sm font-medium">{testimonial.role}</span>
-                </div>
               </div>
-            </motion.div>
+            </Reveal>
           ))}
         </div>
       </div>

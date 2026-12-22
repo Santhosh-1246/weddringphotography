@@ -1,19 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { motion } from "framer-motion";
-import { Plus } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 import { CollectionItem } from "@/types/collection";
-import { INITIAL_COLLECTIONS } from "@/lib/collectionsData";
-import { getSafeImageUrl } from "@/lib/imageUtils";
-import CreateCollectionModal from "@/components/CreateCollectionModal";
+import { formatCategoryLabel, getSizedImageUrl } from "@/lib/imageUtils";
 
-export default function ClientCollectionGrid() {
-  const [collections, setCollections] = useState<CollectionItem[]>(INITIAL_COLLECTIONS);
-  const [isLoading, setIsLoading] = useState(false);
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+interface ClientCollectionGridProps {
+  initialCollections: CollectionItem[];
+}
+
+export default function ClientCollectionGrid({
+  initialCollections,
+}: ClientCollectionGridProps) {
+  const [collections, setCollections] = useState<CollectionItem[]>(initialCollections);
+  const [activeCategory, setActiveCategory] = useState<string>("All");
+  const [orientations, setOrientations] = useState<Record<string, "portrait" | "landscape">>({});
 
   useEffect(() => {
     async function fetchCollections() {
@@ -24,83 +27,155 @@ export default function ClientCollectionGrid() {
           setCollections(data.collections);
         }
       } catch (err) {
-        console.warn("Using local collection dataset:", err);
-      } finally {
-        setIsLoading(false);
+        console.warn("Keeping server-loaded collections:", err);
       }
     }
     fetchCollections();
   }, []);
 
-  const handleCreated = (newCol: CollectionItem) => {
-    setCollections((prev) => [newCol, ...prev]);
-  };
+  useEffect(() => {
+    collections.forEach((item) => {
+      const key = item.slug || item.id;
+      if (orientations[key]) return;
+      const img = new window.Image();
+      img.src = getSizedImageUrl(item.coverImage, 900);
+      img.onload = () => {
+        const type = img.naturalWidth / img.naturalHeight > 1.25 ? "landscape" : "portrait";
+        setOrientations((prev) => ({ ...prev, [key]: type }));
+      };
+    });
+  }, [collections, orientations]);
+
+  const categories = useMemo(() => {
+    const unique = new Map<string, string>();
+    collections.forEach((item) => {
+      const label = formatCategoryLabel(item.category);
+      unique.set(label.toLowerCase(), label);
+    });
+    return ["All", ...Array.from(unique.values())];
+  }, [collections]);
+
+  const filteredCollections = useMemo(() => {
+    if (activeCategory === "All") return collections;
+    return collections.filter(
+      (item) => formatCategoryLabel(item.category).toLowerCase() === activeCategory.toLowerCase()
+    );
+  }, [collections, activeCategory]);
 
   return (
     <div className="w-full">
-      {/* Top Actions Row: Add New Gallery */}
-      <div className="flex justify-end mb-8 md:mb-12">
-        <button
-          onClick={() => setIsCreateModalOpen(true)}
-          className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#d4af37] text-white hover:bg-[#b89528] transition-all duration-300 text-xs font-semibold uppercase tracking-wider rounded-xs shadow-sm cursor-pointer"
-        >
-          <Plus size={16} />
-          <span>Add New Gallery</span>
-        </button>
-      </div>
-
-      {/* Main Grid */}
-      <div className="grid grid-cols-2 gap-4 sm:gap-6 md:gap-16">
-        {collections.map((item, index) => (
-          <motion.div
-            key={item.id || item.slug || index}
-            initial={{ opacity: 0, y: 25 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: "-50px" }}
-            transition={{ duration: 0.5, delay: index * 0.08 }}
-          >
-            <Link
-              href={`/weddings/${item.slug || item.id}`}
-              className="group block overflow-hidden focus:outline-none"
+      {/* Category Filter Tabs */}
+      <div
+        role="tablist"
+        aria-label="Filter wedding collections by category"
+        className="flex items-center md:justify-center gap-6 sm:gap-8 overflow-x-auto snap-x snap-mandatory pb-2 mb-12 lg:mb-16 border-b border-[#e9e4df] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {categories.map((cat) => {
+          const isActive = activeCategory === cat;
+          return (
+            <button
+              key={cat}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setActiveCategory(cat)}
+              className={`relative shrink-0 snap-start py-3 text-[11px] uppercase tracking-[0.26em] whitespace-nowrap transition-colors min-h-[44px] cursor-pointer ${
+                isActive ? "text-[#1a1a1a] font-medium" : "text-[#6b6b6b] hover:text-[#d0021b]"
+              }`}
             >
-              {/* Card Cover Image */}
-              <div className="relative w-full aspect-[3/4] sm:aspect-[4/3] md:aspect-[16/9] bg-[#EAE6DF] overflow-hidden rounded-xs">
-                <Image
-                  src={getSafeImageUrl(item.coverImage)}
-                  alt={`${item.coupleName} cover photograph`}
-                  fill
-                  priority={index < 4}
-                  sizes="(max-width: 768px) 100vw, 50vw"
-                  className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+              {cat}
+              {isActive && (
+                <motion.span
+                  layoutId="weddings-filter-underline"
+                  transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                  className="absolute left-0 right-0 -bottom-[1px] h-[1.5px] bg-[#d0021b]"
                 />
-                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors duration-500" />
-              </div>
-
-              {/* Card Content Metadata */}
-              <div className="pt-2 sm:pt-4 md:pt-5 pb-2 text-center md:text-left flex flex-col items-center md:items-start">
-                <span className="text-[9px] sm:text-[11px] uppercase tracking-[0.15em] sm:tracking-[0.25em] text-[#888888] font-medium block mb-0.5 sm:mb-1">
-                  {item.year || "2024"}
-                </span>
-
-                <h2 className="font-playfair text-sm sm:text-xl md:text-3xl text-[#111111] tracking-wide group-hover:opacity-75 transition-opacity leading-tight">
-                  {item.coupleName}
-                </h2>
-
-                <p className="text-[9px] sm:text-xs uppercase tracking-[0.1em] sm:tracking-[0.15em] text-[#777777] font-light mt-0.5 sm:mt-1">
-                  {item.category}
-                </p>
-              </div>
-            </Link>
-          </motion.div>
-        ))}
+              )}
+            </button>
+          );
+        })}
       </div>
 
-      {/* Create New Gallery Modal */}
-      <CreateCollectionModal
-        isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
-        onCreated={handleCreated}
-      />
+      {/* Editorial Staggered 2-Column Desktop Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 lg:gap-x-14 gap-y-14 lg:gap-y-20 items-start">
+        <AnimatePresence mode="popLayout">
+          {filteredCollections.map((item, index) => {
+            const key = item.slug || item.id;
+            const isLandscape = orientations[key] === "landscape";
+            const focusDesktop = item.coverFocus || "50% 20%";
+            const staggerClass = index % 2 === 1 ? "md:mt-14 lg:mt-16" : "";
+
+            return (
+              <motion.article
+                key={key}
+                layout
+                initial={{ opacity: 0, y: 30, clipPath: "inset(6% 0% 0% 0%)" }}
+                whileInView={{ opacity: 1, y: 0, clipPath: "inset(0% 0% 0% 0%)" }}
+                exit={{ opacity: 0, y: 12 }}
+                viewport={{ once: true, amount: 0.12 }}
+                transition={{
+                  duration: 1,
+                  delay: (index % 2) * 0.09,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
+                className={staggerClass}
+              >
+                <Link
+                  href={`/weddings/${encodeURIComponent(key)}`}
+                  className="group block bg-white p-3 sm:p-4 border border-[#e9e4df] hover:border-[#d0021b]/60 shadow-[0_10px_34px_rgba(26,26,26,0.05)] transition-all duration-500"
+                >
+                  <div
+                    className={`relative w-full overflow-hidden bg-[var(--bg-soft)] ${
+                      isLandscape ? "aspect-[3/2]" : "aspect-[4/5]"
+                    }`}
+                  >
+                    <Image
+                      src={getSizedImageUrl(item.coverImage, 900)}
+                      alt={`${item.coupleName} — ${formatCategoryLabel(item.category)} photography by Weddring Photography`}
+                      fill
+                      priority={index < 2}
+                      decoding="async"
+                      sizes="(max-width: 767px) 100vw, (max-width: 1280px) 48vw, 570px"
+                      style={{ objectPosition: focusDesktop }}
+                      className="object-cover transition-transform duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)] md:group-hover:scale-[1.04]"
+                    />
+
+                    <div className="hidden md:flex absolute inset-0 bg-gradient-to-t from-black/52 via-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 items-end justify-between p-6 pointer-events-none">
+                      <span className="text-[10px] uppercase tracking-[0.28em] text-white">
+                        View Story
+                      </span>
+                      <span className="text-[10px] uppercase tracking-[0.24em] text-[#fbeaec]">
+                        &rarr;
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="pt-5 pb-2 px-1">
+                    <span className="text-[10px] uppercase tracking-[0.28em] text-[#d0021b] font-medium block mb-1.5 tabular-nums">
+                      {item.year || "2026"}
+                    </span>
+
+                    <h2
+                      className="font-serif font-light text-[#1a1a1a] tracking-[0.01em] leading-[1.15] group-hover:text-[#d0021b] transition-colors duration-400"
+                      style={{ fontSize: "clamp(1.6rem, 2.5vw, 2.25rem)" }}
+                    >
+                      {item.coupleName}
+                    </h2>
+
+                    <p className="mt-1.5 text-[10px] uppercase tracking-[0.24em] text-[#6b6b6b] font-sans">
+                      {formatCategoryLabel(item.category)}
+                    </p>
+
+                    <div className="relative mt-4 h-px w-full bg-[#e9e4df] overflow-hidden">
+                      <span className="block h-full w-full bg-[#d0021b] origin-left scale-x-0 md:group-hover:scale-x-100 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]" />
+                    </div>
+                  </div>
+                </Link>
+              </motion.article>
+            );
+          })}
+        </AnimatePresence>
+      </div>
     </div>
   );
 }

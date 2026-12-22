@@ -1,38 +1,28 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/mongodb";
 import { INITIAL_COLLECTIONS } from "@/lib/collectionsData";
-import { getDiskCollections, addDiskCollection } from "@/lib/collectionsServer";
+import { addDiskCollection } from "@/lib/collectionsServer";
+import { getAllCollections, cleanSlug } from "@/lib/collectionService";
+import { requireAdminApi } from "@/lib/auth";
 
 export async function GET() {
   try {
-    const db = await getDb();
-    const dbCollections = await db
-      .collection("collections")
-      .find({})
-      .sort({ order: 1, createdAt: -1 })
-      .toArray();
-
-    if (dbCollections && dbCollections.length > 0) {
-      const formatted = dbCollections.map((col) => ({
-        ...col,
-        _id: col._id.toString(),
-        id: col.slug || col.id || col._id.toString(),
-      }));
-      return NextResponse.json({ success: true, collections: formatted });
-    }
-  } catch (error) {
-    console.warn("MongoDB connection unavailable or empty, returning disk dataset:", error);
+    console.log("[API /api/collections] GET requested");
+    const collections = await getAllCollections();
+    return NextResponse.json({ success: true, collections });
+  } catch (error: any) {
+    console.error("[API /api/collections] Error fetching collections:", error);
+    return NextResponse.json(
+      { success: false, error: error.message || "Failed to fetch collections" },
+      { status: 500 }
+    );
   }
-
-  // Fallback to disk dataset
-  return NextResponse.json({
-    success: true,
-    collections: getDiskCollections(),
-    isFallback: true,
-  });
 }
 
 export async function POST(req: Request) {
+  const authError = await requireAdminApi(req);
+  if (authError) return authError;
+
   try {
     const body = await req.json();
 
@@ -78,7 +68,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const generatedSlug = slug || coupleName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    const generatedSlug = cleanSlug(slug || coupleName);
     const newDoc = {
       id: generatedSlug,
       slug: generatedSlug,
@@ -89,7 +79,10 @@ export async function POST(req: Request) {
       featuredImages: featuredImages || [],
       galleryImages: galleryImages || [],
       order: Date.now(),
+      createdAt: new Date(),
     };
+
+    console.log(`[API /api/collections] POST created new collection: "${coupleName}" with slug: "${generatedSlug}"`);
 
     // Save to disk store permanently
     addDiskCollection(newDoc);

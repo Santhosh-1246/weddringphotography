@@ -130,7 +130,7 @@ export default function GalleryViewClient({ collection: initialCollection }: Gal
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F4EE] text-[#222222] selection:bg-[#222222] selection:text-[#F7F4EE]">
+    <div className="min-h-screen bg-soft-gradient text-[#222222] selection:bg-[#222222] selection:text-[#ffffff]">
       {/* Top Header Navigation & Edit Button */}
       <div className="pt-24 md:pt-28 px-6 md:px-12 max-w-[1500px] mx-auto flex items-center justify-between">
         <Link
@@ -207,7 +207,7 @@ function GalleryImageCard({
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-30px" }}
       transition={{ duration: 0.5, delay: (index % 4) * 0.05 }}
-      className="group cursor-pointer overflow-hidden rounded-xs bg-[#EAE6DF] relative w-full"
+      className="group cursor-pointer overflow-hidden rounded-xs bg-[var(--bg-soft)] relative w-full"
       onClick={onClick}
     >
       <div className="relative w-full overflow-hidden">

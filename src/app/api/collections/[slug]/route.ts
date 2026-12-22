@@ -1,48 +1,26 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/mongodb";
+import { ObjectId } from "mongodb";
 import {
-  getDiskCollections,
   updateDiskCollection,
   deleteDiskCollection,
 } from "@/lib/collectionsServer";
+import { getCollectionBySlug } from "@/lib/collectionService";
+import { requireAdminApi } from "@/lib/auth";
 
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await params;
-  const normalizedSlug = slug.toLowerCase();
+  console.log(`[API /api/collections/[slug]] GET requested for: "${slug}"`);
 
-  try {
-    const db = await getDb();
-    const item = await db.collection("collections").findOne({
-      $or: [{ slug: normalizedSlug }, { id: normalizedSlug }],
-    });
+  const collection = await getCollectionBySlug(slug);
 
-    if (item) {
-      return NextResponse.json({
-        success: true,
-        collection: {
-          ...item,
-          _id: item._id.toString(),
-          id: item.slug || item.id || item._id.toString(),
-        },
-      });
-    }
-  } catch (error) {
-    console.warn("MongoDB fetch error, searching disk store:", error);
-  }
-
-  // Fallback to disk dataset
-  const fallbackItem = getDiskCollections().find(
-    (c) => c.slug === normalizedSlug || c.id === normalizedSlug
-  );
-
-  if (fallbackItem) {
+  if (collection) {
     return NextResponse.json({
       success: true,
-      collection: fallbackItem,
-      isFallback: true,
+      collection,
     });
   }
 
@@ -56,6 +34,9 @@ export async function PUT(
   req: Request,
   { params }: { params: Promise<{ slug: string }> }
 ) {
+  const authError = await requireAdminApi(req);
+  if (authError) return authError;
+
   const { slug } = await params;
   try {
     const body = await req.json();
@@ -63,15 +44,44 @@ export async function PUT(
     const updateDoc = { ...body, updatedAt: new Date() };
     delete updateDoc._id;
 
-    // Update disk store permanently
+    // Update disk store in-memory cache
     updateDiskCollection(slug, updateDoc);
 
     try {
       const db = await getDb();
-      await db.collection("collections").updateOne(
-        { $or: [{ slug }, { id: slug }] },
+      const decoded = decodeURIComponent(slug).trim();
+      const normalized = decoded.toLowerCase();
+      const isObjectId = ObjectId.isValid(decoded) && decoded.length === 24;
+
+      const orFilter: any[] = [
+        { slug: normalized },
+        { id: normalized },
+        { slug: decoded },
+        { id: decoded },
+      ];
+      if (isObjectId) {
+        orFilter.push({ _id: new ObjectId(decoded) });
+      }
+
+      // Try updating in collections
+      const colRes = await db.collection("collections").updateOne(
+        { $or: orFilter },
         { $set: updateDoc }
       );
+
+      // Also try updating album in albums if matched
+      if (colRes.matchedCount === 0) {
+        const albumUpdate: any = {};
+        if (updateDoc.coupleName) albumUpdate.clientName = updateDoc.coupleName;
+        if (updateDoc.category) albumUpdate.eventName = updateDoc.category;
+        if (updateDoc.coverImage) albumUpdate.coverImage = updateDoc.coverImage;
+        if (updateDoc.description !== undefined) albumUpdate.description = updateDoc.description;
+
+        await db.collection("albums").updateOne(
+          { $or: orFilter },
+          { $set: albumUpdate }
+        );
+      }
     } catch (err) {
       console.warn("MongoDB update error, saved to disk store:", err);
     }
@@ -89,16 +99,39 @@ export async function DELETE(
   req: Request,
   { params }: { params: Promise<{ slug: string }> }
 ) {
+  const authError = await requireAdminApi(req);
+  if (authError) return authError;
+
   const { slug } = await params;
   try {
-    // Delete from disk store permanently
     const deletedFromDisk = deleteDiskCollection(slug);
 
     try {
       const db = await getDb();
-      await db.collection("collections").deleteOne({
-        $or: [{ slug }, { id: slug }],
-      });
+      const decoded = decodeURIComponent(slug).trim();
+      const normalized = decoded.toLowerCase();
+      const isObjectId = ObjectId.isValid(decoded) && decoded.length === 24;
+
+      const orFilter: any[] = [
+        { slug: normalized },
+        { id: normalized },
+        { slug: decoded },
+        { id: decoded },
+      ];
+      if (isObjectId) {
+        orFilter.push({ _id: new ObjectId(decoded) });
+      }
+
+      await db.collection("collections").deleteOne({ $or: orFilter });
+
+      // Also check if it's an album in albums
+      const album = await db.collection("albums").findOne({ $or: orFilter });
+      if (album) {
+        await db.collection("photos").deleteMany({
+          albumId: { $in: [album._id, album._id.toString()] },
+        });
+        await db.collection("albums").deleteOne({ _id: album._id });
+      }
     } catch (err) {
       console.warn("MongoDB delete error, deleted from disk store:", err);
     }

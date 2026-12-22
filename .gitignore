@@ -1,11 +1,37 @@
+# Dependencies
 node_modules/
+
+# Next.js & build outputs
 .next/
 out/
+dist/
+build/
+*.tsbuildinfo
+
+# Environment & secrets (NEVER commit)
 .env
 .env.local
+.env.development
 .env.development.local
 .env.test.local
+.env.production
 .env.production.local
+
+# Deployment & caches
 .vercel/
-*.tsbuildinfo
+.cache/
+.eslintcache
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Temporary & OS files
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db
+
+# Large local data & backup folders (kept locally, excluded from Git)
 src/lib/collectionsStore.json
+backups/

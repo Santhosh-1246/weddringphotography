@@ -2,13 +2,17 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/lib/mongodb";
 import { ObjectId } from "mongodb";
 import { deleteFromCloudinary, uploadToCloudinary } from "@/lib/cloudinary";
+import { requireAdminApi } from "@/lib/auth";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
-// POST /api/albums/[id]/photos - Add new photo(s) to album
+// POST /api/albums/[id]/photos - Add new photo(s) to album (ADMIN ONLY)
 export async function POST(req: Request, { params }: RouteParams) {
+  const authError = await requireAdminApi(req);
+  if (authError) return authError;
+
   try {
     const { id } = await params;
     if (!ObjectId.isValid(id)) {
@@ -39,23 +43,34 @@ export async function POST(req: Request, { params }: RouteParams) {
 
     for (const item of photoList) {
       currentSort += 1;
-      let finalUrl = item;
-      if (typeof item === "string" && item.startsWith("data:")) {
-        finalUrl = await uploadToCloudinary(item, `photography/albums/${id}`);
+      const isObj = typeof item === "object" && item !== null;
+      let finalUrl = isObj ? item.imageUrl : item;
+      const width = isObj && typeof item.width === "number" ? item.width : undefined;
+      const height = isObj && typeof item.height === "number" ? item.height : undefined;
+      const caption = isObj && typeof item.caption === "string" ? item.caption.trim() : "";
+
+      if (typeof finalUrl === "string" && finalUrl.startsWith("data:")) {
+        finalUrl = await uploadToCloudinary(finalUrl, `photography/albums/${id}`);
       }
 
-      const doc = {
+      const doc: Record<string, any> = {
         albumId: albumObjectId,
         imageUrl: finalUrl,
+        caption,
         sortOrder: currentSort,
         createdAt: new Date(),
       };
+      if (width) doc.width = width;
+      if (height) doc.height = height;
 
       const res = await db.collection("photos").insertOne(doc);
       insertedPhotos.push({
         _id: res.insertedId.toString(),
         albumId: id,
         imageUrl: finalUrl,
+        caption,
+        width,
+        height,
         sortOrder: currentSort,
       });
     }
@@ -74,8 +89,11 @@ export async function POST(req: Request, { params }: RouteParams) {
   }
 }
 
-// DELETE /api/albums/[id]/photos?photoId=... - Delete individual photo
+// DELETE /api/albums/[id]/photos?photoId=... - Delete individual photo (ADMIN ONLY)
 export async function DELETE(req: Request, { params }: RouteParams) {
+  const authError = await requireAdminApi(req);
+  if (authError) return authError;
+
   try {
     const { id } = await params;
     const { searchParams } = new URL(req.url);
@@ -115,8 +133,11 @@ export async function DELETE(req: Request, { params }: RouteParams) {
   }
 }
 
-// PUT /api/albums/[id]/photos - Reorder photos
+// PUT /api/albums/[id]/photos - Reorder photos or update caption (ADMIN ONLY)
 export async function PUT(req: Request, { params }: RouteParams) {
+  const authError = await requireAdminApi(req);
+  if (authError) return authError;
+
   try {
     const { id } = await params;
     if (!ObjectId.isValid(id)) {

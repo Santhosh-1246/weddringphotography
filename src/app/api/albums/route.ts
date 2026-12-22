@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/mongodb";
 import { uploadToCloudinary } from "@/lib/cloudinary";
+import { cleanSlug } from "@/lib/collectionService";
+import { requireAdminApi } from "@/lib/auth";
+import { gallerySaveSchema } from "@/lib/adminSchemas";
 
 // Sample seed data as requested by user prompt
 const SEED_ALBUMS = [
@@ -57,10 +60,11 @@ export async function GET() {
     const db = await getDb();
     const albums = await db.collection("albums").find({}).sort({ createdAt: -1 }).toArray();
 
-    // Map _id to string for client consumption
+    // Map _id to string for client consumption and ensure slug is present
     const formattedAlbums = albums.map((album) => ({
       ...album,
       _id: album._id.toString(),
+      slug: album.slug || cleanSlug(album.clientName),
     }));
 
     return NextResponse.json({ success: true, albums: formattedAlbums });
@@ -73,8 +77,11 @@ export async function GET() {
   }
 }
 
-// POST: Create a new album or seed default albums
+// POST: Create a new album or seed default albums (ADMIN ONLY)
 export async function POST(req: Request) {
+  const authError = await requireAdminApi(req);
+  if (authError) return authError;
+
   try {
     const db = await getDb();
     const body = await req.json();
@@ -130,25 +137,36 @@ export async function POST(req: Request) {
     }
 
     // Standard creation flow
-    const { clientName, eventName, coverImage, description, photos } = body;
-
-    if (!clientName || !eventName) {
+    const parsed = gallerySaveSchema.safeParse(body);
+    if (!parsed.success) {
       return NextResponse.json(
         { success: false, error: "clientName and eventName are required" },
         { status: 400 }
       );
     }
 
-    let finalCoverUrl = coverImage || "/images/hero3.jpg";
+    const { clientName, eventName, description, location, year, coverFocus, coverFocusMobile, status } = parsed.data;
+    const coverImage = body.coverImage;
+    const photos = body.photos;
+
+    let finalCoverUrl = coverImage || "/images/optimized/hero1.webp";
     if (coverImage && coverImage.startsWith("data:")) {
       finalCoverUrl = await uploadToCloudinary(coverImage, "photography/covers");
     }
+
+    const generatedSlug = cleanSlug(parsed.data.slug || clientName);
 
     // 1. Create album document
     const albumDoc = {
       clientName,
       eventName,
+      slug: generatedSlug,
+      location: location || "Chennai, India",
+      year: year || String(new Date().getFullYear()),
       coverImage: finalCoverUrl,
+      coverFocus: coverFocus || "50% 20%",
+      coverFocusMobile: coverFocusMobile || "50% 18%",
+      status: status || "published",
       description: description || "",
       createdAt: new Date(),
     };

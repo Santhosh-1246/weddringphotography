@@ -87,7 +87,7 @@ export default async function AlbumPage({ params }: PageProps) {
 
 function AlbumNotFoundPage({ message }: { message: string }) {
   return (
-    <div className="min-h-screen bg-[#faf8f5] text-gray-900 flex flex-col items-center justify-center p-6 text-center">
+    <div className="min-h-screen bg-soft-gradient text-gray-900 flex flex-col items-center justify-center p-6 text-center">
       <div className="w-20 h-20 rounded-full bg-[#d4af37]/10 border border-[#d4af37]/30 flex items-center justify-center text-[#d4af37] mb-6 shadow-md">
         <AlertCircle className="w-10 h-10" />
       </div>

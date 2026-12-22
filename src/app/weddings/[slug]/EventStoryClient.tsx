@@ -21,21 +21,21 @@ export default function EventStoryClient({ collection: initialCollection }: Even
   return (
     <div className="relative min-h-screen bg-black text-white selection:bg-white selection:text-black overflow-hidden">
       {/* Top Floating Navigation Links */}
-      <div className="fixed top-20 left-6 right-6 z-40 flex items-center justify-between pointer-events-none">
+      <div className="fixed top-24 lg:top-28 left-5 right-5 sm:left-8 sm:right-8 z-40 flex items-center justify-between pointer-events-none">
         <Link
           href="/weddings"
-          className="pointer-events-auto inline-flex items-center gap-2 text-xs uppercase tracking-[0.25em] text-white/90 hover:text-white bg-black/40 hover:bg-black/70 backdrop-blur-xs px-4 py-2 rounded-xs transition-all shadow-md group"
+          className="pointer-events-auto inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.24em] text-[#f7f3ec]/90 hover:text-white bg-black/35 hover:bg-black/65 backdrop-blur-xs px-4 py-2.5 min-h-[44px] transition-all group"
         >
-          <ArrowLeft size={16} className="transition-transform group-hover:-translate-x-1" />
+          <ArrowLeft size={15} strokeWidth={1.4} className="transition-transform group-hover:-translate-x-1" />
           <span>Back to Weddings</span>
         </Link>
 
         {/* Edit Collection Button */}
         <button
           onClick={() => setIsEditModalOpen(true)}
-          className="pointer-events-auto inline-flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-[#d4af37] hover:text-white bg-black/50 hover:bg-black/80 backdrop-blur-xs px-4 py-2 border border-[#d4af37]/60 rounded-xs transition-all shadow-md cursor-pointer"
+          className="pointer-events-auto inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.22em] text-[#e8d5b3] hover:text-white bg-black/40 hover:bg-black/75 backdrop-blur-xs px-4 py-2.5 min-h-[44px] border border-[#c6a979]/50 transition-all cursor-pointer"
         >
-          <Edit3 size={14} />
+          <Edit3 size={14} strokeWidth={1.4} />
           <span>Edit Collection</span>
         </button>
       </div>

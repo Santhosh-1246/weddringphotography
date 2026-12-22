@@ -151,7 +151,7 @@ export default function EditCollectionModal({
 
   return (
     <div className="fixed inset-0 z-[150] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-[#FAF8F5] text-gray-900 w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-lg shadow-2xl border border-gray-200 p-6 md:p-8 relative">
+      <div className="bg-[var(--bg-soft)] text-gray-900 w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-lg shadow-2xl border border-gray-200 p-6 md:p-8 relative">
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-gray-200 mb-6">
           <div className="flex items-center gap-2">

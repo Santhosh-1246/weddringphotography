@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/lib/mongodb";
 import { ObjectId } from "mongodb";
 import { deleteFromCloudinary, uploadToCloudinary } from "@/lib/cloudinary";
+import { requireAdminApi } from "@/lib/auth";
+import { cleanSlug } from "@/lib/collectionService";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -59,8 +61,11 @@ export async function GET(req: Request, { params }: RouteParams) {
   }
 }
 
-// PUT /api/albums/[id] - Edit Album
+// PUT /api/albums/[id] - Edit Album (ADMIN ONLY)
 export async function PUT(req: Request, { params }: RouteParams) {
+  const authError = await requireAdminApi(req);
+  if (authError) return authError;
+
   try {
     const { id } = await params;
     if (!ObjectId.isValid(id)) {
@@ -75,6 +80,12 @@ export async function PUT(req: Request, { params }: RouteParams) {
 
     if (body.clientName) updateFields.clientName = body.clientName;
     if (body.eventName) updateFields.eventName = body.eventName;
+    if (body.slug) updateFields.slug = cleanSlug(body.slug);
+    if (body.location !== undefined) updateFields.location = body.location;
+    if (body.year !== undefined) updateFields.year = body.year;
+    if (body.coverFocus !== undefined) updateFields.coverFocus = body.coverFocus;
+    if (body.coverFocusMobile !== undefined) updateFields.coverFocusMobile = body.coverFocusMobile;
+    if (body.status === "draft" || body.status === "published") updateFields.status = body.status;
     if (body.description !== undefined) updateFields.description = body.description;
 
     if (body.coverImage) {
@@ -107,8 +118,11 @@ export async function PUT(req: Request, { params }: RouteParams) {
   }
 }
 
-// DELETE /api/albums/[id] - Delete Album & Associated Photos
+// DELETE /api/albums/[id] - Delete Album & Associated Photos (ADMIN ONLY)
 export async function DELETE(req: Request, { params }: RouteParams) {
+  const authError = await requireAdminApi(req);
+  if (authError) return authError;
+
   try {
     const { id } = await params;
     if (!ObjectId.isValid(id)) {

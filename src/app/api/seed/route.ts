@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/mongodb";
 import { INITIAL_COLLECTIONS } from "@/lib/collectionsData";
+import { requireAdminApi } from "@/lib/auth";
 
 /**
  * GET /api/seed?secret=<SEED_SECRET>
@@ -15,6 +16,9 @@ import { INITIAL_COLLECTIONS } from "@/lib/collectionsData";
  * If SEED_SECRET is not set, the endpoint will reject all requests.
  */
 export async function GET(req: Request) {
+  const authError = await requireAdminApi(req);
+  if (authError) return authError;
+
   const url = new URL(req.url);
   const secret = url.searchParams.get("secret");
   const expectedSecret = process.env.SEED_SECRET;
